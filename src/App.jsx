@@ -70,7 +70,7 @@ function ExperienceCard({ image, title, dates, description, skills }) {
       <div className="experience-card-content">
         <h3>{title}</h3>
         <p className="dates">{dates}</p>
-        <p>{description}</p>
+        {typeof description === 'string' ? <p>{description}</p> : description}
         <p className="skills">{skills}</p>
       </div>
     </div>
