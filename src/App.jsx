@@ -96,12 +96,74 @@ function ProjectCard({ image, title, description, link }) {
   );
 }
 
+function OdometerRoll({ phrases }) {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isRolling, setIsRolling] = useState(false);
+  const [rollDirection, setRollDirection] = useState(1);
+  const [rollProgress, setRollProgress] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!isRolling) {
+        setIsRolling(true);
+        setRollDirection(1);
+        setRollProgress(0);
+        
+        // Start rolling animation
+        const rollDuration = 1000; // 1 second for roll animation
+        const rollSteps = 60;
+        const stepDuration = rollDuration / rollSteps;
+        
+        let step = 0;
+        const rollInterval = setInterval(() => {
+          step++;
+          setRollProgress(step / rollSteps);
+          
+          if (step >= rollSteps) {
+            clearInterval(rollInterval);
+            setCurrentIndex((prev) => (prev + 1) % phrases.length);
+            setIsRolling(false);
+          }
+        }, stepDuration);
+      }
+    }, 3000); // Change phrase every 3 seconds
+
+    return () => clearInterval(interval);
+  }, [isRolling, phrases.length]);
+
+  const currentPhrase = phrases[currentIndex];
+  const nextPhrase = phrases[(currentIndex + 1) % phrases.length];
+
+  return (
+    <div className="odometer-container">
+      <div className="odometer-roll">
+        <div 
+          className="odometer-current"
+          style={{
+            transform: `translateY(${isRolling ? -100 + (rollProgress * 100) : 0}%)`,
+            opacity: isRolling ? 1 - rollProgress : 1
+          }}
+        >
+          {currentPhrase}
+        </div>
+        {isRolling && (
+          <div 
+            className="odometer-next"
+            style={{
+              transform: `translateY(${rollProgress * 100 - 100}%)`,
+              opacity: rollProgress
+            }}
+          >
+            {nextPhrase}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [isLoading, setIsLoading] = useState(true);
-  const [text, setText] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [loopNum, setLoopNum] = useState(0);
-  const [typingSpeed, setTypingSpeed] = useState(150);
   const [activeSection, setActiveSection] = useState('home');
   const headerRef = useRef(null);
   const [formSubmitted, setFormSubmitted] = useState(false);
@@ -116,38 +178,12 @@ function App() {
   ];
 
   useEffect(() => {
-    const handleTyping = () => {
-      const i = loopNum % phrases.length;
-      const fullText = phrases[i];
-
-      setText(
-        isDeleting
-          ? fullText.substring(0, text.length - 1)
-          : fullText.substring(0, text.length + 1)
-      );
-
-      setTypingSpeed(isDeleting ? 30 : 150);
-
-      if (!isDeleting && text === fullText) {
-        setTimeout(() => setIsDeleting(true), 500);
-      } else if (isDeleting && text === '') {
-        setIsDeleting(false);
-        setLoopNum(loopNum + 1);
-      }
-    };
-
-    const timer = setTimeout(handleTyping, typingSpeed);
-
-    return () => clearTimeout(timer);
-  }, [text, isDeleting, loopNum, typingSpeed]);
-
-  useEffect(() => {
     const handleScroll = () => {
       const scrollPosition = window.scrollY;
-      const headerHeight = headerRef.current?.offsetHeight || 0;
       const experienceSection = document.getElementById('experience');
       const projectsSection = document.getElementById('projects');
       const contactSection = document.getElementById('contact');
+      
       if (contactSection && scrollPosition + window.innerHeight > contactSection.offsetTop + 100) {
         setActiveSection('contact');
       } else if (projectsSection && scrollPosition + 200 > projectsSection.offsetTop) {
@@ -158,6 +194,7 @@ function App() {
         setActiveSection('home');
       }
     };
+    
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -168,6 +205,7 @@ function App() {
     setFormError(null);
     const form = e.target;
     const data = new FormData(form);
+    
     try {
       const response = await fetch('https://formspree.io/f/xldneyvr', {
         method: 'POST',
@@ -176,6 +214,7 @@ function App() {
           Accept: 'application/json',
         },
       });
+      
       if (response.ok) {
         setFormSubmitted(true);
       } else {
@@ -184,6 +223,7 @@ function App() {
     } catch (err) {
       setFormError('Something went wrong. Please try again later.');
     }
+    
     setFormLoading(false);
   }
 
@@ -194,14 +234,16 @@ function App() {
   return (
     <>
       <div className="bg"></div>
+      <div className="bg-pattern"></div>
       <div className="star-field">
         <div className="layer"></div>
         <div className="layer"></div>
         <div className="layer"></div>
       </div>
+      
       <div className={`main-content ${!isLoading ? 'zoom-in' : ''}`}>
-        <div id="root">
-          <nav className="navbar">
+        <nav className="navbar">
+          <div>
             <a 
               href="#home" 
               className={activeSection === 'home' ? 'active' : ''}
@@ -230,27 +272,45 @@ function App() {
             >
               Contact
             </a>
-            <a href={resume} download="Akshaj_Shrotri_Resume.pdf">Resume</a>
+            <a href={resume} target="_blank" rel="noopener noreferrer">
+              Resume
+            </a>
             <a href="https://www.linkedin.com/in/akshaj-shrotri-54907a202/" target="_blank" rel="noopener noreferrer">
               <img src={linkedinLogo} alt="LinkedIn" className="navbar-logo" />
             </a>
             <a href="https://github.com/aksh-13" target="_blank" rel="noopener noreferrer">
               <img src={githubLogo} alt="GitHub" className="navbar-logo" />
             </a>
-          </nav>
+          </div>
+        </nav>
 
+        <div id="root">
           <header id="home" ref={headerRef} className="header">
             <div className="header-left">
               <div className="name">Akshaj Shrotri</div>
               <div className="typewriter">
-                I am {text}
-                <span className="blink-caret"></span>
+                I am <OdometerRoll phrases={phrases} />
               </div>
             </div>
             <div className="profile-photo">
               <img src={portraitImg} alt="Akshaj Shrotri" />
             </div>
           </header>
+          {/* Animated Down Arrow */}
+          <div className="down-arrow-container">
+            <button
+              className="down-arrow-btn"
+              aria-label="Scroll to Experience"
+              onClick={() => {
+                const exp = document.getElementById('experience');
+                if (exp) exp.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              <svg className="down-arrow-svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          </div>
 
           <section id="experience" className="experience">
             <h2>Experience</h2>
@@ -306,13 +366,33 @@ function App() {
           <section id="contact" className="contact-section">
             <h2>Contact Me</h2>
             {formSubmitted ? (
-              <div className="thank-you">Thank you for reaching out!<br />I'll get back to you soon.</div>
+              <div className="thank-you">
+                Thank you for reaching out!<br />
+                I'll get back to you soon.
+              </div>
             ) : (
               <form className="contact-form" onSubmit={handleContactSubmit}>
-                <input type="text" name="name" placeholder="Your Name" required />
-                <input type="email" name="email" placeholder="Your Email" required />
-                <textarea name="message" placeholder="Your Message" rows="5" required></textarea>
-                <button type="submit" disabled={formLoading}>{formLoading ? 'Sending...' : 'Send Message'}</button>
+                <input 
+                  type="text" 
+                  name="name" 
+                  placeholder="Your Name" 
+                  required 
+                />
+                <input 
+                  type="email" 
+                  name="email" 
+                  placeholder="Your Email" 
+                  required 
+                />
+                <textarea 
+                  name="message" 
+                  placeholder="Your Message" 
+                  rows="5" 
+                  required
+                ></textarea>
+                <button type="submit" disabled={formLoading}>
+                  {formLoading ? 'Sending...' : 'Send Message'}
+                </button>
                 {formError && <div className="form-error">{formError}</div>}
               </form>
             )}
