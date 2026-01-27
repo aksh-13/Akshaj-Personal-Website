@@ -190,7 +190,7 @@ function App() {
             full-stack development, ai applications, and autonomous vehicle systems.
           </p>
           <p className="bio">
-            trying to figure things out slowly but feel free to tag along for the journey.
+            I'm trying to learn something everyday, taking life step by step.
           </p>
 
           <div className="keep-in-touch">
@@ -257,6 +257,7 @@ function App() {
       {/* Footer */}
       <footer>
         <p>© {new Date().getFullYear()} Akshaj Shrotri</p>
+        <p className="inspired-by">inspired by <a href="https://aryanbedi.com/" target="_blank" rel="noopener noreferrer">Aryan Bedi</a></p>
       </footer>
       </div>
     </>

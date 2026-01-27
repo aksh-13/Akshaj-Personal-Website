@@ -372,6 +372,21 @@ footer p {
   color: #999;
 }
 
+footer .inspired-by {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+footer .inspired-by a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+footer .inspired-by a:hover {
+  color: #666;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .navbar {
@@ -543,6 +558,10 @@ body.dark footer {
 
 body.dark footer p {
   color: #555;
+}
+
+body.dark footer .inspired-by a:hover {
+  color: #888;
 }
 
 body.dark #cursor-blob {
