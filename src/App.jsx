@@ -3,8 +3,7 @@ import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
 // Assets
-import resume from './assets/Akshaj_SWE_Resume_Jan2025.pdf';
-import portrait from './assets/Akshaj-2.png';
+import portrait from './assets/Akshaj-2.jpg';
 
 // Icons
 const Icons = {
@@ -100,29 +99,54 @@ function App() {
 
   const experience = [
     {
+      company: 'Phonely AI (YC S24)',
+      role: 'Software Engineering Intern',
+      summary: 'Building backend services and internal tools for a voice AI platform. Raised an LLM classifier from 79% to 90%+ accuracy and built monitoring that cut failure diagnosis from hours to minutes.',
+      tech: ['Python', 'FastAPI', 'TypeScript', 'Kubernetes', 'AWS'],
+      link: 'https://www.phonely.ai',
+    },
+    {
       company: 'SAUKA Events',
-      role: 'Software Product Developer Intern',
-      summary: 'Built a real-time POS system processing 500+ transactions per event. Reduced order errors by 40% with role-based access controls.',
+      role: 'Software Engineering Intern',
+      summary: 'Built a real-time POS system from 0 to 1 as founding intern, processing 500+ transactions per event. Reduced menu errors by 40% with role-based access controls.',
       tech: ['React', 'Firebase', 'Node.js'],
       link: 'https://www.saukaevents.com/',
     },
     {
-      company: 'McMaster EcoCar',
-      role: 'Software Developer',
-      summary: 'Developing vehicle integration systems in C++ for autonomous operation. Built Python scripts reducing manual testing by 15%.',
-      tech: ['C++', 'Python', 'OpenCV'],
+      company: 'McMaster EcoCAR',
+      role: 'Software Developer, Autonomous Perception',
+      summary: 'Writing C++ sensor fusion on Linux for real-time vehicle perception from camera and LiDAR, plus a V2X pipeline that turns Basic Safety Messages into object tracks.',
+      tech: ['C++', 'Linux', 'Sensor Fusion'],
       link: 'https://www.macecocar.ca/',
+    },
+    {
+      company: 'McMaster MED-T',
+      role: 'Machine Learning Developer',
+      summary: 'Trained a ClinicalBERT classifier in PyTorch that reached 87% accuracy on held-out clinical notes, with a Pandas pipeline over 50K+ MIMIC-IV records.',
+      tech: ['PyTorch', 'Pandas', 'ClinicalBERT'],
     },
     {
       company: 'McMaster GDG Club',
       role: 'Web Developer',
-      summary: 'Building the team section using React and Next.js, converting Figma designs into components.',
+      summary: 'Built the team section using React and Next.js, converting Figma designs into components.',
       tech: ['React', 'Next.js', 'Figma'],
       link: 'https://www.gdgmcmaster.ca/',
     },
   ];
 
   const projects = [
+    {
+      title: 'FleetGuard',
+      description: 'Driver fatigue detection for fleets. A Swift iOS app reads rPPG biometrics in real time and syncs driver vitals to a web portal through a FastAPI backend. Built at DeltaHacks 12.',
+      tech: ['Swift', 'FastAPI', 'PostgreSQL', 'React'],
+      link: 'https://devpost.com/software/fleetguard-180jd9',
+    },
+    {
+      title: 'ModelSense',
+      description: 'Turns live camera feeds into 3D STL models using TRELLIS, with sub-second frame processing. Built at a Pittsburgh hackathon.',
+      tech: ['TRELLIS', 'Overshoot', 'React'],
+      link: 'https://www.linkedin.com/posts/akshaj-shrotri-54907a202_nexhacks-computervision-3dmodeling-activity-7420587243007963136-RuAM',
+    },
     {
       title: 'LogSimplified',
       description: 'No-code log parser enabling non-technical users to visualize complex Linux logs, reducing interpretation time by 70%.',
@@ -186,11 +210,12 @@ function App() {
           <p className="location">toronto · hamilton</p>
           <p className="bio">
             hey! i'm akshaj, a software engineering student at mcmaster university.
-            i love building products that solve real problems — currently focused on
-            full-stack development, ai applications, and autonomous vehicle systems.
+            right now i'm a software engineering intern at phonely ai (yc s24), where i build
+            backend services and tools for voice ai agents. i also work on autonomous
+            perception for mcmaster ecocar.
           </p>
           <p className="bio">
-            I'm trying to learn something everyday, taking life step by step.
+            i'm trying to learn something every day, taking life step by step.
           </p>
 
           <div className="keep-in-touch">
@@ -230,7 +255,7 @@ function App() {
             >
               <div className="card-header">
                 <h3>{exp.company}</h3>
-                <Icons.ArrowUpRight />
+                {exp.link && <Icons.ArrowUpRight />}
               </div>
               <p className="role">{exp.role}</p>
               <p className="summary">{exp.summary}</p>
