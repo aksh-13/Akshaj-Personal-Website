@@ -70,7 +70,9 @@ function ProjectCard({ title, description, tech, link }) {
   );
 }
 
-function App() {
+// `embedded`: the copy drawn onto the intro's monitor. It skips window-level effects and ids.
+// eslint-disable-next-line react/prop-types
+function App({ embedded = false }) {
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('theme') === 'dark';
@@ -80,12 +82,14 @@ function App() {
 
   // Apply theme
   useEffect(() => {
+    if (embedded) return;
     document.body.classList.toggle('dark', darkMode);
     localStorage.setItem('theme', darkMode ? 'dark' : 'light');
-  }, [darkMode]);
+  }, [darkMode, embedded]);
 
   // Cursor glow effect
   useEffect(() => {
+    if (embedded) return;
     const blob = document.getElementById('cursor-blob');
     const handleMouseMove = (e) => {
       if (blob) {
@@ -95,7 +99,7 @@ function App() {
     };
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
+  }, [embedded]);
 
   const experience = [
     {
@@ -181,7 +185,7 @@ function App() {
 
   return (
     <>
-      <div id="cursor-blob" />
+      {!embedded && <div id="cursor-blob" />}
       <nav className="navbar">
         <span className="nav-name">akshaj shrotri</span>
         <div className="nav-icons">
@@ -199,7 +203,7 @@ function App() {
       </nav>
       <div className="container">
       {/* Hero */}
-      <section id="hero" className="hero">
+      <section id={embedded ? undefined : 'hero'} className="hero">
         <motion.div
           className="hero-content"
           initial={{ opacity: 0, y: 20 }}
@@ -238,7 +242,7 @@ function App() {
       </section>
 
       {/* Experience */}
-      <section id="experience" className="experience">
+      <section id={embedded ? undefined : 'experience'} className="experience">
         <h2>experience</h2>
         <div className="experience-grid">
           {experience.map((exp, i) => (
@@ -270,7 +274,7 @@ function App() {
       </section>
 
       {/* Projects */}
-      <section id="projects" className="projects">
+      <section id={embedded ? undefined : 'projects'} className="projects">
         <h2>projects</h2>
         <div className="projects-grid">
           {projects.map((project, i) => (
