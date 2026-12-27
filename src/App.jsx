@@ -140,6 +140,12 @@ function App({ embedded = false }) {
 
   const projects = [
     {
+      title: 'Llama GPU Kernels',
+      description: "Five Triton and Gluon kernels for one Llama matrix multiply. On an H100, the Gluon version beats NVIDIA's cuBLAS by 6–8% at batch sizes 1 and 16.",
+      tech: ['Triton', 'Gluon', 'PyTorch', 'H100'],
+      link: '/llama-kernels/',
+    },
+    {
       title: 'FleetGuard',
       description: 'Driver fatigue detection for fleets. A Swift iOS app reads rPPG biometrics in real time and syncs driver vitals to a web portal through a FastAPI backend. Built at DeltaHacks 12.',
       tech: ['Swift', 'FastAPI', 'PostgreSQL', 'React'],

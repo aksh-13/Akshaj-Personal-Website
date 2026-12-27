@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/A_logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Five GPU kernels for one Llama matrix multiply · Akshaj Shrotri</title>
+    <meta name="description" content="Triton and Gluon kernels for the largest matrix multiply in Llama 3.1 8B's MLP block, measured against NVIDIA's cuBLAS on an H100 and an RTX 4090." />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <script>
+      try { if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark'); } catch (e) { /* storage blocked */ }
+    </script>
+
+    <nav class="navbar">
+      <a class="nav-name" href="/">akshaj shrotri</a>
+      <div class="nav-links">
+        <a href="https://github.com/aksh-13/llama-matmul-kernels">Code</a>
+        <button id="theme" type="button" aria-pressed="false">Dark</button>
+      </div>
+    </nav>
+
+    <main>
+      <header class="intro">
+        <h1>Five GPU kernels for one Llama matrix multiply</h1>
+        <p class="lead">On an H100, the Gluon kernel is 6–8% faster than NVIDIA's cuBLAS at batch sizes 1 and 16. At 128 and above, cuBLAS beats every version.</p>
+        <p class="links">
+          <a href="https://github.com/aksh-13/llama-matmul-kernels">Code on GitHub</a>
+          <a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/RESULTS.md">Full results</a>
+        </p>
+        <!-- VIDEO: when it's ready, put it here:
+        <video class="film" controls preload="metadata" src="/llama-kernels/film.mp4" poster="/llama-kernels/film.jpg"></video>
+        -->
+      </header>
+
+      <section class="wide" aria-labelledby="h-speed">
+        <h2 id="h-speed">Speed against cuBLAS</h2>
+        <p class="sub">Above the dashed line is faster than cuBLAS on the same GPU. Batch size M is how many tokens are multiplied at once.</p>
+        <ul class="legend" id="legend"></ul>
+        <div class="panels">
+          <figure><figcaption><b>H100 NVL</b> middle of four runs</figcaption><div class="plot" id="plot-h100"></div></figure>
+          <figure><figcaption><b>RTX 4090</b> one run</figcaption><div class="plot" id="plot-rtx4090"></div></figure>
+        </div>
+        <details><summary>Show the numbers</summary><div class="tables" id="tables"></div></details>
+      </section>
+
+      <section class="wide" aria-labelledby="h-versions">
+        <h2 id="h-versions">What changed in each version</h2>
+        <ol class="versions">
+          <li><a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/v1_basic.py">v1</a><span>Triton</span><p>Cuts the output into fixed 64 × 64 tiles.</p></li>
+          <li><a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/v2_grouped.py">v2</a><span>Triton</span><p>Changes the order the tiles run in, so neighbours can share data in the L2 cache.</p></li>
+          <li><a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/v3_autotuned.py">v3</a><span>Triton</span><p>Times up to 138 configurations at each batch size and keeps the fastest.</p></li>
+          <li><a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/v4_gluon.py">v4</a><span>Gluon</span><p>Sets thread layouts, shared memory and the load pipeline explicitly, with <code>cp.async</code> and <code>mma.sync</code>.</p></li>
+          <li><a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/v5_gluon_hopper.py">v5</a><span>Gluon</span><p>Moves to the H100's TMA loads and <code>wgmma</code>. That makes it 1.26–1.38× faster than v4 at 128 and above.</p></li>
+        </ol>
+      </section>
+
+      <section class="split" aria-labelledby="h-tiles">
+        <div class="words">
+          <h2 id="h-tiles">One tile at a time</h2>
+          <p>x is the input, with one row of 4,096 numbers per token. W is the layer's learned weights. Each program fills one tile of the output.</p>
+          <p>It loads a chunk of x and the matching chunk of W, multiplies them on the tensor cores, and adds the result to a running total. After the last chunk it rounds the total to bf16 and stores it.</p>
+          <p>The total stays in fp32 the whole way, because rounding after every chunk would let the errors pile up.</p>
+        </div>
+        <figure>
+          <svg viewBox="0 0 400 296" role="img" aria-label="One output tile sits where a band of x crosses a band of W">
+            <text x="150" y="22">W: 4,096 × 14,336</text>
+            <rect class="box" x="150" y="32" width="224" height="96"/><rect class="band" x="234" y="32" width="28" height="96"/><rect class="chunk" x="234" y="64" width="28" height="16"/>
+            <rect class="box" x="28" y="150" width="96" height="112"/><rect class="band" x="28" y="178" width="96" height="28"/><rect class="chunk" x="60" y="178" width="16" height="28"/>
+            <g id="cells"></g><rect class="solid" x="234" y="178" width="28" height="28"/>
+            <text x="28" y="284">x: M × 4,096</text><text x="150" y="284">out: M × 14,336</text>
+          </svg>
+          <figcaption>The solid tile needs one shaded band of x and one of W. The program walks along both bands one chunk at a time, marked in the stronger shade.</figcaption>
+        </figure>
+      </section>
+
+      <section class="split" aria-labelledby="h-limits">
+        <div class="words">
+          <h2 id="h-limits">Small batches wait on memory, large ones on math</h2>
+          <p>Every run has to read all 117 MB of W, whether one row of x uses it or 4,096 do. From M = 1 to 4096, the loading time only about doubles, while the math grows 4,096 times.</p>
+          <p>At M = 1 the tensor cores mostly sit waiting for data. At M = 4096 the math is what takes the time. On paper the two are equal near M = 230.</p>
+          <p>That decides what is worth fixing. Below the crossover, faster math barely helps. Above it, the job is keeping the tensor cores busy.</p>
+        </div>
+        <figure>
+          <p class="key"><span><i class="hollow"></i>Moving data</span><span><i class="full"></i>Doing math</span></p>
+          <div id="limits" class="limits"></div>
+          <figcaption>Best possible times on the H100, in milliseconds, from approximate peak speeds. Real kernels are slower. The thinnest bars are drawn as a line.</figcaption>
+        </figure>
+      </section>
+
+      <section class="split" aria-labelledby="h-slots">
+        <div class="words">
+          <h2 id="h-slots">Load the next chunk while multiplying this one</h2>
+          <p>A slot is room in shared memory for one chunk of x and one of W. With one slot, the kernel has to finish a chunk before it can load the next.</p>
+          <p>With several, it starts a few loads first (fill), then starts one load and multiplies one chunk per step (steady), then multiplies whatever is left (drain).</p>
+          <p>It also has to know a chunk has landed before using it. v4 waits on a group of copies. v5 uses an mbarrier, a counter that reaches zero when the last byte arrives.</p>
+        </div>
+        <figure>
+          <p class="key"><span><i class="hollow"></i>Load</span><span><i class="full"></i>Multiply</span></p>
+          <svg id="slots" viewBox="0 0 400 300" role="img" aria-label="Six chunks take 24 ticks with one slot and 9 ticks with four slots"></svg>
+          <figcaption>A toy timeline: each load takes 3 ticks and each multiply takes 1. On the real H100, the tuner chose 2 slots for v4 and v5 at batch sizes 512 and 4096.</figcaption>
+        </figure>
+      </section>
+
+      <section class="split" aria-labelledby="h-open">
+        <div class="words">
+          <h2 id="h-open">What I would test next</h2>
+        </div>
+        <div>
+          <p>At batch size 512, v5 takes 10–13% longer than v3 in all four runs, even though both use 128 × 256 tiles, chunks of 64 and 8 warps.</p>
+          <p>Three things differ. v3 has four slots and v5 has two. v3 loads with <code>cp.async</code> and v5 with TMA. And v3 lets one <code>wgmma</code> keep running while it moves on, where v5 waits for each to finish.</p>
+          <p>I suspect the wait. In a single test, letting the next load start early took v5 from 0.86× to 0.90× of cuBLAS at 512, but from 0.94× down to 0.85× at 4096, so it isn't the whole story.</p>
+          <p>So I would change one thing at a time, with a profiler running: first the wait, then the number of slots, then the type of load.</p>
+        </div>
+      </section>
+
+      <section class="split" aria-labelledby="h-how">
+        <div class="words">
+          <h2 id="h-how">How it was measured and built</h2>
+        </div>
+        <div>
+          <p>Times are medians from Triton's <code>do_bench</code>, which flushes the L2 cache before each run. Inputs are random bf16 values in Llama's real shapes, and every version is checked against <code>torch.matmul</code>. The kernels haven't been run inside the full model.</p>
+          <p>I built this with Claude Code, one version at a time. Each kernel had to pass the correctness test at every batch size before it was benchmarked.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer><p><a href="/">Akshaj Shrotri</a></p><p><a href="https://github.com/aksh-13/llama-matmul-kernels">github.com/aksh-13/llama-matmul-kernels</a></p></footer>
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>
