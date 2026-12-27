@@ -217,7 +217,7 @@ function App({ embedded = false }) {
           transition={{ duration: 0.5 }}
         >
           <h1>akshaj shrotri</h1>
-          <p className="location">toronto · hamilton</p>
+          <p className="location">san francisco · toronto · hamilton</p>
           <p className="bio">
             hey! i'm akshaj, a software engineering student at mcmaster university.
             right now i'm a software engineering intern at phonely ai (yc s24), where i build
