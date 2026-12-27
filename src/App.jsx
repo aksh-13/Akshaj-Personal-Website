@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
 // Assets
-import portrait from './assets/Akshaj-2.jpg';
+import portrait from './assets/portrait-golden-gate.jpg';
 
 // Icons
 const Icons = {
