@@ -109,37 +109,164 @@ for (const [key, name] of [['h100', 'H100 NVL, middle of four runs'], ['rtx4090'
   $('tables').append(html('div', {}, html('table', {}, html('caption', {}, name), html('thead', {}, head), html('tbody', {}, ...rows))));
 }
 
-// Output tiles
-for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) $('cells').append(el('rect', { x: 150 + c * 28, y: 150 + r * 28, width: 28, height: 28, class: 'cell' }));
+// Animations. Each one is a pure drawing of time t (0 to 1), so it can pause, loop, or rest on its last frame.
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const redraws = [];
 
-// Memory against math, every bar on one scale
-const top = Math.max(...data.limits.flatMap((d) => [d.load, d.math]));
-const ms = (v) => (v < 0.001 ? v.toFixed(5) : v.toFixed(3));
-for (const d of data.limits) {
-  const bar = (v, cls) => {
-    const i = html('i', { className: cls });
-    i.style.width = `max(2px, ${(v / top) * 100}%)`;
-    return html('p', {}, i, ms(v));
+function animate(figId, seconds, draw) {
+  const fig = $(figId), button = fig.querySelector('.play'), HOLD = 2;
+  let playing = !still, visible = false, clock = still ? seconds : 0, last = 0, frame = 0;
+  const paint = () => draw(Math.min(clock / seconds, 1));
+  const tick = (now) => {
+    clock += Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (clock > seconds + HOLD) clock = 0;
+    paint();
+    frame = requestAnimationFrame(tick);
   };
-  $('limits').append(html('div', {}, html('span', {}, `M = ${d.M}`), html('div', { className: 'track' }, bar(d.load, 'hollow'), bar(d.math, 'full'))));
+  const update = () => {
+    cancelAnimationFrame(frame);
+    if (playing && visible) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    button.textContent = playing ? 'Pause' : 'Play';
+  };
+  button.addEventListener('click', () => {
+    playing = !playing;
+    if (playing && clock >= seconds) clock = 0;
+    update();
+  });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); }, { threshold: 0.2 }).observe(fig);
+  fig.seek = (t) => { playing = false; clock = t * seconds; update(); paint(); };
+  redraws.push(paint);
+  paint();
 }
 
-// Load slots
-const timeline = (slots, top0, title) => {
-  const n = 6, u = 13.5, X = 62, start = [], end = [];
-  $('slots').append(el('text', { x: 0, y: top0 }, title));
-  for (let i = 0; i < n; i++) {
-    start[i] = i < slots ? 0 : end[i - slots];
-    end[i] = Math.max(start[i] + 3, i ? end[i - 1] : 0) + 1;
-    const y = top0 + 12 + i * 18;
-    $('slots').append(
-      el('text', { x: 0, y: y + 11, class: 'soft' }, `chunk ${i}`),
-      el('rect', { x: X + start[i] * u, y, width: 3 * u, height: 13, class: 'box' }),
-      el('rect', { x: X + (end[i] - 1) * u, y, width: u, height: 13, class: 'solid' }),
-    );
+// All 14,336 tiles at M = 4096, numbered the way v2_grouped.py numbers them
+{
+  const ROWS = 64, COLS = 224, BAND = 8, TOTAL = ROWS * COLS, LIVE = 132;
+  const fig = $('fig-grid'), canvas = fig.querySelector('canvas'), count = fig.querySelector('.count');
+  const ctx = canvas.getContext('2d');
+  const draw = (t) => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round((w * ROWS) / COLS), c = w / COLS;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const css = getComputedStyle(document.body), color = (n) => css.getPropertyValue(n).trim();
+    const head = t * (TOTAL + LIVE), done = Math.max(0, Math.min(TOTAL, Math.floor(head - LIVE)));
+    const inBand = BAND * COLS, full = Math.floor(done / inBand), cols = Math.floor((done % inBand) / BAND), extra = done % BAND;
+    ctx.fillStyle = color('--band');
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = color('--ink');
+    ctx.fillRect(0, 0, w, full * BAND * c);
+    ctx.fillRect(0, full * BAND * c, cols * c, BAND * c);
+    ctx.fillRect(cols * c, full * BAND * c, c, extra * c);
+    ctx.fillStyle = color('--live');
+    for (let i = done; i < Math.min(TOTAL, head); i++) {
+      const band = Math.floor(i / inBand), k = i % inBand;
+      ctx.globalAlpha = 0.3 + 0.7 * Math.min(1, (head - i) / LIVE);
+      ctx.fillRect(Math.floor(k / BAND) * c, (band * BAND + (k % BAND)) * c, c, c);
+    }
+    ctx.globalAlpha = 1;
+    // gaps between tiles, and wider ones between bands
+    ctx.fillStyle = color('--bg');
+    const gap = Math.max(0.5, c * 0.22);
+    for (let x = 1; x < COLS; x++) ctx.fillRect(x * c - gap / 2, 0, gap, h);
+    for (let y = 1; y < ROWS; y++) { const g = y % BAND ? gap : gap * 3; ctx.fillRect(0, y * c - g / 2, w, g); }
+    count.textContent = `${done.toLocaleString('en-US')} of ${TOTAL.toLocaleString('en-US')} tiles`;
+  };
+  animate('fig-grid', 9, draw);
+  new ResizeObserver(() => redraws[0]()).observe(canvas);
+}
+
+// One tile at a time: three slow tiles to follow, then the rest quickly
+{
+  const TILES = 32, CHUNKS = 8, SLOW = 3, slow = 1.8, fast = 0.35, seconds = SLOW * slow + (TILES - SLOW) * fast;
+  const cells = [], count = $('fig-tile').querySelector('.count');
+  for (let i = 0; i < TILES; i++) {
+    const cell = el('rect', { x: 150 + Math.floor(i / 4) * 28, y: 150 + (i % 4) * 28, width: 28, height: 28, class: 'cell' });
+    const fill = el('rect', { x: 150 + Math.floor(i / 4) * 28 + 1, y: 150 + (i % 4) * 28 + 1, width: 26, height: 26, class: 'solid', opacity: 0 });
+    $('cells').append(cell, fill);
+    cells.push(fill);
   }
-  return end[n - 1];
-};
-const one = timeline(1, 14, 'One slot: 24 ticks');
-const four = timeline(4, 170, 'Four slots: 9 ticks');
-if (one !== 24 || four !== 9) console.error('slot titles are out of date', one, four);
+  const at = (id, a) => { for (const k in a) $(id).setAttribute(k, a[k]); };
+  animate('fig-tile', seconds, (t) => {
+    const s = t * seconds, inSlow = s < SLOW * slow;
+    const p = Math.min(TILES - 1e-6, inSlow ? s / slow : SLOW + (s - SLOW * slow) / fast);
+    const n = Math.floor(p), k = Math.floor((p - n) * CHUNKS), end = t >= 1;
+    const x = 150 + Math.floor(n / 4) * 28, y = 150 + (n % 4) * 28;
+    cells.forEach((c, i) => {
+      const live = i === n && !end;
+      c.setAttribute('class', live ? 'live' : 'solid');
+      c.setAttribute('opacity', live ? (k + 1) / CHUNKS : i <= n ? 1 : 0);
+    });
+    at('w-band', { x }); at('w-chunk', { x, y: 32 + k * 12 });
+    at('x-band', { y }); at('x-chunk', { x: 28 + k * 12, y });
+    count.textContent = `Tile ${n + 1} of ${TILES}`;
+  });
+}
+
+// Memory against math: every bar grows at the same speed, on one scale
+{
+  const top = Math.max(...data.limits.flatMap((d) => [d.load, d.math]));
+  const ms = (v, full) => (full < 0.001 ? v.toFixed(5) : v.toFixed(3));
+  const bars = [];
+  for (const d of data.limits) {
+    const bar = (v, cls) => {
+      const i = html('i', { className: cls }), label = document.createTextNode('');
+      bars.push({ v, i, label });
+      return html('p', {}, i, label);
+    };
+    $('limits').append(html('div', {}, html('span', {}, `M = ${d.M}`), html('div', { className: 'track' }, bar(d.load, 'hollow'), bar(d.math, 'full'))));
+  }
+  const count = $('fig-limits').querySelector('.count');
+  animate('fig-limits', 6, (t) => {
+    const now = t * top;
+    for (const { v, i, label } of bars) {
+      const shown = Math.min(v, now);
+      i.style.width = `max(2px, ${(shown / top) * 100}%)`;
+      i.classList.toggle('now', now < v);
+      label.data = ms(shown, v);
+    }
+    count.textContent = `${now.toFixed(3)} ms`;
+  });
+}
+
+// Load slots: the same six chunks with one slot and with four
+{
+  const N = 6, U = 13.5, X = 62, TICKS = 24, svg = $('slots'), blocks = [], lanes = [];
+  const lane = (slots, y0, title) => {
+    const start = [], end = [], text = el('text', { x: 0, y: y0 }, title);
+    svg.append(text);
+    for (let i = 0; i < N; i++) {
+      start[i] = i < slots ? 0 : end[i - slots];
+      end[i] = Math.max(start[i] + 3, i ? end[i - 1] : 0) + 1;
+      const y = y0 + 12 + i * 18;
+      svg.append(el('text', { x: 0, y: y + 11, class: 'soft' }, `chunk ${i}`));
+      for (const [from, len, cls] of [[start[i], 3, 'box'], [end[i] - 1, 1, 'solid']]) {
+        const rect = el('rect', { x: X + from * U, y, height: 13 });
+        svg.append(rect);
+        blocks.push({ rect, from, len, cls });
+      }
+    }
+    lanes.push({ text, title, ticks: end[N - 1] });
+  };
+  lane(1, 14, 'One slot');
+  lane(4, 170, 'Four slots');
+  const head = el('line', { y1: 22, y2: 288, class: 'head' });
+  svg.append(head);
+  const count = $('fig-slots').querySelector('.count');
+  animate('fig-slots', 7, (t) => {
+    const now = t * TICKS;
+    for (const { rect, from, len, cls } of blocks) {
+      const w = Math.max(0, Math.min(len, now - from));
+      rect.setAttribute('width', w * U);
+      rect.setAttribute('visibility', w > 0 ? 'visible' : 'hidden');
+      rect.setAttribute('class', w < len ? `${cls} live` : cls);
+    }
+    for (const { text, title, ticks } of lanes) text.textContent = now >= ticks ? `${title}: done in ${ticks} ticks` : title;
+    head.setAttribute('x1', X + now * U); head.setAttribute('x2', X + now * U);
+    head.setAttribute('visibility', t < 1 ? 'visible' : 'hidden');
+    count.textContent = `Tick ${Math.floor(now)}`;
+  });
+}
+
+// Canvas colours come from the theme, so repaint when it changes.
+themeButton.addEventListener('click', () => redraws.forEach((r) => r()));

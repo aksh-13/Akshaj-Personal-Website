@@ -1,15 +1,16 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 
-/* Colour belongs to the kernels only. In the drawings, hollow means moving data and solid means math. */
+/* Blue, orange and green belong to the kernels. In the drawings, hollow means moving data, solid means math,
+   and pink marks whatever is happening right now. */
 body {
   --bg: #fafafa; --ink: #111; --text: #444; --soft: #666; --line: #e4e4e4; --axis: #c2c2c2;
-  --band: #e2e2e2; --chunk: #8c8c8c; --link: #41699a; --pop: #fff;
+  --band: #e2e2e2; --chunk: #8c8c8c; --link: #41699a; --pop: #fff; --live: #c9447f;
   --v1: #8f8f8f; --v2: #8f8f8f; --v3: #257de0; --v4: #f47230; --v5: #00b894;
   color-scheme: light;
 }
 body.dark {
   --bg: #0a0a0a; --ink: #f5f5f5; --text: #bbb; --soft: #9c9c9c; --line: #262626; --axis: #474747;
-  --band: #2c2c2c; --chunk: #808080; --link: #8fb2dc; --pop: #191919;
+  --band: #2c2c2c; --chunk: #808080; --link: #8fb2dc; --pop: #191919; --live: #f07aa9;
   --v1: #7d7d7d; --v2: #7d7d7d; --v3: #338ced; --v4: #e76624; --v5: #00a888;
   color-scheme: dark;
 }
@@ -33,6 +34,10 @@ h1 { font-size: clamp(32px, 5.2vw, 52px); font-weight: 600; line-height: 1.08; l
 .lead { font-size: clamp(18px, 2.1vw, 21px); line-height: 1.5; color: var(--text); max-width: 56ch; margin-top: 24px; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 20px; font-weight: 500; }
 .links a { padding: 6px 0; }
+.hero { margin-top: 48px; }
+.hero canvas { display: block; width: 100%; aspect-ratio: 224 / 64; }
+.hero .bar { margin: 14px 0 4px; }
+.hero figcaption { font-size: 14px; line-height: 1.5; color: var(--soft); max-width: 65ch; }
 .film { width: 100%; margin-top: 40px; border-radius: 8px; }
 
 section { padding: 56px 0; border-top: 1px solid var(--line); }
@@ -84,8 +89,15 @@ th:first-child { text-align: left; } thead th { color: var(--soft); } td.win { f
 .split svg text { font-size: 13px; fill: var(--ink); }
 .split svg text.soft { fill: var(--soft); font-size: 12px; }
 .box { fill: none; stroke: var(--ink); stroke-width: 1.25; } .cell { fill: none; stroke: var(--axis); }
-.band { fill: var(--band); } .chunk { fill: var(--chunk); } .solid { fill: var(--ink); }
-.key { display: flex; gap: 22px; font-size: 14px; margin-bottom: 14px; }
+.band { fill: var(--band); } .solid { fill: var(--ink); } .live { fill: var(--live); }
+.box.live { fill: none; stroke: var(--live); } .head { stroke: var(--live); stroke-width: 1.5; }
+.bar { display: flex; align-items: center; gap: 12px 20px; min-height: 32px; margin-bottom: 14px; font-size: 14px; }
+.count { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.key + .count { margin-left: auto; }
+.play { margin-left: auto; font: inherit; font-size: 13px; color: var(--ink); background: none; border: 1px solid var(--axis); border-radius: 999px; padding: 4px 12px; min-width: 66px; cursor: pointer; }
+.play:hover { border-color: var(--ink); }
+.key + .count + .play { margin-left: 0; }
+.key { display: flex; gap: 4px 20px; flex-wrap: wrap; }
 .key span { display: flex; align-items: center; gap: 8px; }
 .key i { width: 22px; height: 12px; border: 1.25px solid var(--ink); } .full { background: var(--ink); }
 .limits { display: grid; gap: 14px; }
@@ -93,6 +105,7 @@ th:first-child { text-align: left; } thead th { color: var(--soft); } td.win { f
 .limits p { display: flex; align-items: center; gap: 8px; height: 18px; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; max-width: none; }
 .limits .track { padding-right: 52px; }
 .limits i { flex: none; height: 12px; border: 1.25px solid var(--ink); }
+.limits i.now { border-color: var(--live); } .limits i.full.now { background: var(--live); }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 32px; padding-bottom: 48px; font-size: 14px; }
 footer a { color: var(--soft); }

@@ -29,6 +29,11 @@
           <a href="https://github.com/aksh-13/llama-matmul-kernels">Code on GitHub</a>
           <a href="https://github.com/aksh-13/llama-matmul-kernels/blob/main/RESULTS.md">Full results</a>
         </p>
+        <figure class="hero" id="fig-grid">
+          <canvas role="img" aria-label="The output cut into 64 rows and 224 columns of tiles, filling in band by band"></canvas>
+          <div class="bar"><span class="count" aria-hidden="true"></span><button class="play" type="button">Pause</button></div>
+          <figcaption>Every tile of the output at batch size 4096, in the order v2 hands them out: 8 rows at a time, column by column. A real GPU finishes them in no fixed order.</figcaption>
+        </figure>
         <!-- VIDEO: when it's ready, put it here:
         <video class="film" controls preload="metadata" src="/llama-kernels/film.mp4" poster="/llama-kernels/film.jpg"></video>
         -->
@@ -63,15 +68,16 @@
           <p>It loads a chunk of x and the matching chunk of W, multiplies them on the tensor cores, and adds the result to a running total. After the last chunk it rounds the total to bf16 and stores it.</p>
           <p>The total stays in fp32 the whole way, because rounding after every chunk would let the errors pile up.</p>
         </div>
-        <figure>
-          <svg viewBox="0 0 400 296" role="img" aria-label="One output tile sits where a band of x crosses a band of W">
+        <figure id="fig-tile">
+          <div class="bar"><span class="count" aria-hidden="true"></span><button class="play" type="button">Pause</button></div>
+          <svg viewBox="0 0 400 296" role="img" aria-label="Each output tile sits where a band of x crosses a band of W. Chunks move along both bands as the tile fills.">
             <text x="150" y="22">W: 4,096 × 14,336</text>
-            <rect class="box" x="150" y="32" width="224" height="96"/><rect class="band" x="234" y="32" width="28" height="96"/><rect class="chunk" x="234" y="64" width="28" height="16"/>
-            <rect class="box" x="28" y="150" width="96" height="112"/><rect class="band" x="28" y="178" width="96" height="28"/><rect class="chunk" x="60" y="178" width="16" height="28"/>
-            <g id="cells"></g><rect class="solid" x="234" y="178" width="28" height="28"/>
+            <rect class="box" x="150" y="32" width="224" height="96"/><rect class="band" id="w-band" y="32" width="28" height="96"/><rect class="live" id="w-chunk" width="28" height="12"/>
+            <rect class="box" x="28" y="150" width="96" height="112"/><rect class="band" id="x-band" x="28" width="96" height="28"/><rect class="live" id="x-chunk" width="12" height="28"/>
+            <g id="cells"></g>
             <text x="28" y="284">x: M × 4,096</text><text x="150" y="284">out: M × 14,336</text>
           </svg>
-          <figcaption>The solid tile needs one shaded band of x and one of W. The program walks along both bands one chunk at a time, marked in the stronger shade.</figcaption>
+          <figcaption>Each tile needs one shaded band of x and one of W. The program walks along both, one chunk at a time, and the tile's total builds up. Real GPUs fill many tiles at once.</figcaption>
         </figure>
       </section>
 
@@ -82,10 +88,10 @@
           <p>At M = 1 the tensor cores mostly sit waiting for data. At M = 4096 the math is what takes the time. On paper the two are equal near M = 230.</p>
           <p>That decides what is worth fixing. Below the crossover, faster math barely helps. Above it, the job is keeping the tensor cores busy.</p>
         </div>
-        <figure>
-          <p class="key"><span><i class="hollow"></i>Moving data</span><span><i class="full"></i>Doing math</span></p>
+        <figure id="fig-limits">
+          <div class="bar"><p class="key"><span><i class="hollow"></i>Moving data</span><span><i class="full"></i>Doing math</span></p><span class="count" aria-hidden="true"></span><button class="play" type="button">Pause</button></div>
           <div id="limits" class="limits"></div>
-          <figcaption>Best possible times on the H100, in milliseconds, from approximate peak speeds. Real kernels are slower. The thinnest bars are drawn as a line.</figcaption>
+          <figcaption>Best possible times on the H100, in milliseconds, from approximate peak speeds. Real kernels are slower. Played about 10,000 times slower than real time. The thinnest bars are drawn as a line.</figcaption>
         </figure>
       </section>
 
@@ -96,8 +102,8 @@
           <p>With several, it starts a few loads first (fill), then starts one load and multiplies one chunk per step (steady), then multiplies whatever is left (drain).</p>
           <p>It also has to know a chunk has landed before using it. v4 waits on a group of copies. v5 uses an mbarrier, a counter that reaches zero when the last byte arrives.</p>
         </div>
-        <figure>
-          <p class="key"><span><i class="hollow"></i>Load</span><span><i class="full"></i>Multiply</span></p>
+        <figure id="fig-slots">
+          <div class="bar"><p class="key"><span><i class="hollow"></i>Load</span><span><i class="full"></i>Multiply</span></p><span class="count" aria-hidden="true"></span><button class="play" type="button">Pause</button></div>
           <svg id="slots" viewBox="0 0 400 300" role="img" aria-label="Six chunks take 24 ticks with one slot and 9 ticks with four slots"></svg>
           <figcaption>A toy timeline: each load takes 3 ticks and each multiply takes 1. On the real H100, the tuner chose 2 slots for v4 and v5 at batch sizes 512 and 4096.</figcaption>
         </figure>
