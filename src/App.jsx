@@ -119,8 +119,8 @@ function App({ embedded = false }) {
     {
       company: 'McMaster EcoCAR',
       role: 'Software Developer, Autonomous Perception',
-      summary: 'Writing C++ sensor fusion on Linux for real-time vehicle perception from camera and LiDAR, plus a V2X pipeline that turns Basic Safety Messages into object tracks.',
-      tech: ['C++', 'Linux', 'Sensor Fusion'],
+      summary: 'Building a C++ pipeline on Linux that turns V2X Basic Safety Messages into object tracks.',
+      tech: ['C++', 'Linux', 'V2X'],
       link: 'https://www.macecocar.ca/',
     },
     {
